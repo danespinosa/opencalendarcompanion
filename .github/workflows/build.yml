@@ -10,8 +10,8 @@ permissions:
   contents: write
 
 env:
-  PROJECT: src/OpenCalendarCompanion/OpenCalendarCompanion.csproj
-  BIN: src/OpenCalendarCompanion/bin/Release/net10.0-windows
+  # Every companion app ships in the same portable ZIP.
+  APPS: OpenCalendarCompanion OpenPeopleCompanion
 
 jobs:
   build:
@@ -64,13 +64,16 @@ jobs:
       shell: pwsh
       run: |
         foreach ($rid in 'win-x64', 'win-arm64') {
-          dotnet publish $env:PROJECT -c Release -r $rid --self-contained `
-            /p:DebugType=None /p:DebugSymbols=false `
-            /p:Version=$env:VERSION `
-            /p:AssemblyVersion=$env:ASSEMBLY_VERSION `
-            /p:FileVersion=$env:ASSEMBLY_VERSION `
-            /p:AssemblyInformationalVersion=$env:FULLVERSION
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($app in $env:APPS -split ' ') {
+            dotnet publish "src/$app/$app.csproj" -c Release -r $rid --self-contained `
+              -o "stage/$rid" `
+              /p:DebugType=None /p:DebugSymbols=false `
+              /p:Version=$env:VERSION `
+              /p:AssemblyVersion=$env:ASSEMBLY_VERSION `
+              /p:FileVersion=$env:ASSEMBLY_VERSION `
+              /p:AssemblyInformationalVersion=$env:FULLVERSION
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
         }
 
     - name: Check for signing secrets
@@ -78,7 +81,13 @@ jobs:
       shell: pwsh
       env:
         CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-      run: echo "enabled=$(if ($env:CLIENT_ID) { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
+        CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      run: |
+        # Sign only when every secret is set; a partial setup would fail mid-release.
+        $ok = $env:CLIENT_ID -and $env:CLIENT_SECRET -and $env:SUBSCRIPTION_ID -and $env:TENANT_ID
+        echo "enabled=$(if ($ok) { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
 
     - name: Azure Login
       if: steps.signing.outputs.enabled == 'true'
@@ -96,7 +105,7 @@ jobs:
         endpoint: ${{ vars.SIGNING_ENDPOINT || 'https://wus2.codesigning.azure.net/' }}
         signing-account-name: ${{ vars.SIGNING_ACCOUNT || 'hanselman' }}
         certificate-profile-name: ${{ vars.SIGNING_PROFILE || 'WindowsEdgeLight' }}
-        files-folder: ${{ github.workspace }}\src\OpenCalendarCompanion\bin\Release\net10.0-windows
+        files-folder: ${{ github.workspace }}\stage
         files-folder-filter: exe
         files-folder-recurse: true
         file-digest: SHA256
@@ -108,20 +117,15 @@ jobs:
       run: |
         New-Item -ItemType Directory -Path artifacts -Force | Out-Null
         foreach ($rid in 'win-x64', 'win-arm64') {
-          # Keep the executable, README, and license together in the portable archive.
-          $tmp = "temp-$rid"
-          New-Item -ItemType Directory -Path $tmp -Force | Out-Null
-          Copy-Item "$env:BIN/$rid/publish/OpenCalendarCompanion.exe" $tmp
-          Copy-Item README.md $tmp
-          Copy-Item LICENSE $tmp
-          Compress-Archive -Path "$tmp/*" -DestinationPath "artifacts/OpenCalendarCompanion-v$env:VERSION-$rid.zip"
-          Remove-Item $tmp -Recurse -Force
+          # Keep the executables, README, and license together in the portable archive.
+          $files = @($env:APPS -split ' ' | ForEach-Object { "stage/$rid/$_.exe" }) + 'README.md', 'LICENSE'
+          Compress-Archive -Path $files -DestinationPath "artifacts/OpenCompanions-v$env:VERSION-$rid.zip"
         }
 
     - name: Upload artifacts
       uses: actions/upload-artifact@v7
       with:
-        name: OpenCalendarCompanion-Release
+        name: OpenCompanions-Release
         path: artifacts/*.zip
 
     - name: Create Release
@@ -131,16 +135,16 @@ jobs:
         files: artifacts/*.zip
         generate_release_notes: true
         body: |
-          ## Open Calendar Companion ${{ github.ref_name }}
+          ## Open Calendar and People Companions ${{ github.ref_name }}
 
           ### 📦 Downloads
 
           | File | Platform |
           |------|----------|
-          | `OpenCalendarCompanion-${{ github.ref_name }}-win-x64.zip` | Intel/AMD 64-bit Windows |
-          | `OpenCalendarCompanion-${{ github.ref_name }}-win-arm64.zip` | ARM64 Windows (Surface, Snapdragon) |
+          | `OpenCompanions-${{ github.ref_name }}-win-x64.zip` | Intel/AMD 64-bit Windows |
+          | `OpenCompanions-${{ github.ref_name }}-win-arm64.zip` | ARM64 Windows (Surface, Snapdragon) |
 
-          **Portable and self-contained**: unzip, run `OpenCalendarCompanion.exe`, and pin it to your taskbar. No install, no .NET needed. It checks for updates on start.
+          **Portable and self-contained**: unzip, run `OpenCalendarCompanion.exe` or `OpenPeopleCompanion.exe`, and pin them to your taskbar. No install, no .NET needed. It checks for updates on start.
 
           ---
         append_body: true

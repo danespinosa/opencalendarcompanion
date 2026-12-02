@@ -1,8 +1,8 @@
-# Open Calendar Companion
+# Open Calendar Companion (and Open People Companion)
 
-A tiny Windows app that you pin to your taskbar. Click it to see your Microsoft 365 calendar and join meetings with one click, without opening Outlook.
+Tiny Windows apps that you pin to your taskbar. Click **Open Calendar Companion** to see your Microsoft 365 calendar and join meetings with one click, without opening Outlook. Click **Open People Companion** to find people, see their contact details, and explore your org chart.
 
-It is an unofficial, open-source, read-only stand-in for the Microsoft 365 "Calendar companion" app, built to look and feel like it.
+They are unofficial, open-source, read-only stand-ins for the Microsoft 365 "Calendar" and "People" companion apps, built to look and feel like them.
 
 **This is an independent project. It is not a Microsoft product and is not affiliated with, endorsed by, or supported by Microsoft.**
 
@@ -16,11 +16,11 @@ This project is an homage to that fantastic app: a small, faithful, open-source 
 
 ## Install
 
-1. Download the latest `OpenCalendarCompanion-vX.Y.Z-win-x64.zip` (or `win-arm64`) from [Releases](https://github.com/shanselman/opencalendarcompanion/releases).
-2. Unzip it anywhere you like, for example `%LOCALAPPDATA%\Programs\OpenCalendarCompanion`, and run `OpenCalendarCompanion.exe`. It's one portable, self-contained file: no installer, no admin rights, no .NET install.
-3. While it's running, right-click its taskbar button and choose **Pin to taskbar**.
+1. Download the latest `OpenCompanions-vX.Y.Z-win-x64.zip` (or `win-arm64`) from [Releases](https://github.com/shanselman/opencalendarcompanion/releases).
+2. Unzip it anywhere you like, for example `%LOCALAPPDATA%\Programs\OpenCalendarCompanion`, and run `OpenCalendarCompanion.exe` and/or `OpenPeopleCompanion.exe`. Each is one portable, self-contained file: no installer, no admin rights, no .NET install.
+3. While each is running, right-click its taskbar button and choose **Pin to taskbar**.
 
-It checks GitHub for a new version a few seconds after it starts, and asks before updating itself. You can also choose **Check for updates...** from the tray menu.
+Each app checks GitHub for a new version a few seconds after it starts, and asks before updating. Both exes ship in the same zip, so updating from either app updates both. You can also choose **Check for updates...** from the tray menu.
 
 ## Features
 
@@ -36,6 +36,18 @@ It checks GitHub for a new version a few seconds after it starts, and asks befor
 
 Read-only by design. Creating or editing events opens Outlook on the web.
 
+## People features
+
+- **Top**: the people you work with most, ranked by Outlook, with photos.
+- **Search** your organization's directory and your contacts.
+- **Recent**: people from your meetings over the last three weeks.
+- **Favorites**: star anyone; favorites are kept on this PC.
+- **My org** and every person's card: who they report to, all the way up, their direct reports, and who they work with. Click anyone to keep exploring.
+- **Chat**, **Call**, **Email**, and **Meet** buttons open Teams, your mail app, or Outlook on the web. There's no built-in chat; these are deep links.
+- **Right-click a person** for the same actions, plus Copy email and Add to favorites. **Ctrl+Alt+P** opens it from anywhere.
+
+The org chart comes from Microsoft Graph using the token Outlook on the web already has, so it needs no admin consent either.
+
 ## How it works
 
 There's no app registration and no admin consent. It uses the same sign-in you already have in your browser:
@@ -44,7 +56,7 @@ There's no app registration and no admin consent. It uses the same sign-in you a
 2. The app reads the access token that Outlook on the web sends with its own requests. The token is kept **in memory only**: it is never logged or written to disk, and it is refreshed as needed.
 3. That token is used to call the Outlook REST `calendarview` endpoint. Results are shown in a second WebView2 control that renders a small HTML/CSS/JS UI (`src/OpenCalendarCompanion/wwwroot`, embedded in the exe).
 
-The WebView2 profile (cookies, sign-in state) is stored in `%LOCALAPPDATA%\OpenCalendarCompanion`. **Sign in...** in the tray menu brings the sign-in window back. **Switch account** clears the profile and signs in again.
+The WebView2 profile (cookies, sign-in state) is stored in `%LOCALAPPDATA%\OpenCalendarCompanion` (or `%LOCALAPPDATA%\OpenPeopleCompanion`). **Sign in...** in the tray menu brings the sign-in window back. **Switch account** clears the profile and signs in again.
 
 ### Caveats
 
@@ -62,9 +74,10 @@ The WebView2 profile (cookies, sign-in state) is stored in `%LOCALAPPDATA%\OpenC
 
 ```powershell
 dotnet run --project src\OpenCalendarCompanion
+dotnet run --project src\OpenPeopleCompanion
 ```
 
-Run the regression tests with `dotnet test OpenCalendarCompanion.slnx`.
+Shared code (tray, taskbar popup, sign-in, updates) lives in `src\Companion.Core`. Run the regression tests with `dotnet test OpenCalendarCompanion.slnx`.
 
 The popup opens when the app starts. Pass `--background` to start with only the tray icon (that's what **Start with Windows** uses). Starting the app again opens the popup of the running instance.
 
@@ -76,9 +89,9 @@ dotnet publish src\OpenCalendarCompanion -c Release -r win-x64 --self-contained
 
 ### Releases and signing
 
-[`build.yml`](.github/workflows/build.yml) runs when a `v*` tag is pushed (for example `git tag vX.Y.Z && git push origin vX.Y.Z`). It uses GitVersion for the version, publishes self-contained x64 and ARM64 exes, signs them with Azure Trusted Signing, and attaches zips to a GitHub release. Each zip includes the executable, README, and MIT license. Those zips are what the in-app updater downloads. [`ci.yml`](.github/workflows/ci.yml) builds every push and pull request.
+[`build.yml`](.github/workflows/build.yml) runs when a `v*` tag is pushed (for example `git tag vX.Y.Z && git push origin vX.Y.Z`). It uses GitVersion for the version, publishes self-contained x64 and ARM64 exes for both apps, signs them with Azure Trusted Signing, and attaches zips to a GitHub release. Each zip includes both executables, the README, and the MIT license. Those zips are what the in-app updater downloads. [`ci.yml`](.github/workflows/ci.yml) builds every push and pull request.
 
-If `AZURE_CLIENT_ID` is unset, the release is built unsigned. If it is set, signing also requires `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID`; incomplete credentials cause the build to fail. The optional repository variables `SIGNING_ENDPOINT`, `SIGNING_ACCOUNT`, and `SIGNING_PROFILE` override the Trusted Signing endpoint, account, and certificate profile.
+Signing runs only when `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID` are all set; otherwise the release is built unsigned. The optional repository variables `SIGNING_ENDPOINT`, `SIGNING_ACCOUNT`, and `SIGNING_PROFILE` override the Trusted Signing endpoint, account, and certificate profile.
 
 ### Developing the UI
 
@@ -86,6 +99,7 @@ The UI is plain HTML, CSS, and JavaScript with no build step. Open it in any bro
 
 ```
 src/OpenCalendarCompanion/wwwroot/index.html?demo&hour=8
+src/OpenPeopleCompanion/wwwroot/index.html?demo
 ```
 
 Environment variables for debugging:
@@ -93,7 +107,7 @@ Environment variables for debugging:
 | Variable | Effect |
 |---|---|
 | `OCC_DEVTOOLS=1` | Enables WebView2 DevTools (F12) in the popup |
-| `OCC_PIN=1` | Keeps the popup open when it loses focus |
+| `OCC_PIN=1` | Keeps the popup open when it loses focus, and skips the automatic update check |
 
 ## License
 
