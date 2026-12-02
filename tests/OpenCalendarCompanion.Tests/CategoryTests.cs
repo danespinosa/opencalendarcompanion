@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Companion;
 using Xunit;
 
 namespace OpenCalendarCompanion.Tests;
@@ -25,8 +26,8 @@ public class CategoryTests
     {
         public string Account { get; set; } = "first";
         public string Host => "https://outlook.example";
-        public Task<string> GetTokenAsync() => Task.FromResult("Bearer " + Account);
-        public void Invalidate() { }
+        public Task<string> GetTokenAsync(string resource = TokenResource.Outlook) => Task.FromResult("Bearer " + Account);
+        public void Invalidate(string resource = TokenResource.Outlook) { }
     }
 
     sealed class FakeOutlookHandler : HttpMessageHandler

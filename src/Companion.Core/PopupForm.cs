@@ -5,26 +5,29 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
-namespace OpenCalendarCompanion;
+namespace Companion;
 
-// The borderless popup, like the original Calendar companion. It lives on the taskbar:
+// The borderless popup, like the original companion apps. It lives on the taskbar:
 // "hidden" means minimized, so its taskbar button (pinnable) is always there. Clicking the
 // button restores it right above the button; clicking it again or clicking away minimizes it.
-sealed class PopupForm : Form
+public sealed class PopupForm : Form
 {
     const int HotkeyId = 1;
     const int WM_SYSCOMMAND = 0x0112, SC_MINIMIZE = 0xF020, SC_RESTORE = 0xF120;
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     readonly WebView2 view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(0x1F, 0x1F, 0x1F) };
-    readonly ICalendarSource source;
+    readonly AppInfo app;
     DateTime lastHidden;
     bool restoring;
 
-    public PopupForm(ICalendarSource source)
+    // Handles the app's own web messages (anything the shared host doesn't): (type, message).
+    public Func<string, JsonElement, Task>? AppMessage;
+
+    public PopupForm(AppInfo app)
     {
-        this.source = source;
-        Text = "Open Calendar Companion";
+        this.app = app;
+        Text = app.Name;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = true;
         TopMost = true;
@@ -51,27 +54,27 @@ sealed class PopupForm : Form
         Show();
         await view.EnsureCoreWebView2Async(env);
         var cw = view.CoreWebView2;
-        cw.AddWebResourceRequestedFilter("https://app.opencalendarcompanion/*", CoreWebView2WebResourceContext.All);
-        cw.WebResourceRequested += (_, e) => e.Response = ServeEmbedded(env, e.Request.Uri);
+        cw.AddWebResourceRequestedFilter($"https://{app.VirtualHost}/*", CoreWebView2WebResourceContext.All);
+        cw.WebResourceRequested += (_, e) => e.Response = ServeEmbedded(env, app, e.Request.Uri);
         cw.Settings.AreDefaultContextMenusEnabled = false;
         cw.Settings.IsStatusBarEnabled = false;
         cw.Settings.AreDevToolsEnabled = Debugger.IsAttached || Environment.GetEnvironmentVariable("OCC_DEVTOOLS") == "1";
         cw.Settings.IsZoomControlEnabled = false;
         cw.WebMessageReceived += OnMessage;
         cw.NewWindowRequested += (_, e) => { e.Handled = true; OpenUrl(e.Uri); };
-        cw.Navigate("https://app.opencalendarcompanion/index.html");
+        cw.Navigate($"https://{app.VirtualHost}/index.html");
         WindowState = FormWindowState.Minimized;
         Opacity = 1;
 
         var corner = 2; // DWMWCP_ROUND
         DwmSetWindowAttribute(Handle, 33, ref corner, sizeof(int));
-        RegisterHotKey(Handle, HotkeyId, 0x0001 | 0x0002 | 0x4000, (uint)Keys.C); // Ctrl+Alt+C, no repeat
+        RegisterHotKey(Handle, HotkeyId, 0x0001 | 0x0002 | 0x4000, (uint)app.Hotkey); // Ctrl+Alt+key, no repeat
     }
 
-    static CoreWebView2WebResourceResponse ServeEmbedded(CoreWebView2Environment env, string url)
+    static CoreWebView2WebResourceResponse ServeEmbedded(CoreWebView2Environment env, AppInfo app, string url)
     {
         var path = new Uri(url).AbsolutePath.TrimStart('/');
-        var stream = typeof(PopupForm).Assembly.GetManifestResourceStream("wwwroot/" + path);
+        var stream = app.Resources.GetManifestResourceStream("wwwroot/" + path);
         if (stream == null) return env.CreateWebResourceResponse(null, 404, "Not Found", "");
         var type = Path.GetExtension(path) switch
         {
@@ -151,43 +154,44 @@ sealed class PopupForm : Form
 
     public void RequestRefresh() => Post(new { type = "refresh" });
 
-    void Post(object message)
+    public void Post(object message)
     {
         if (view.CoreWebView2 != null) view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(message, Json));
     }
+
+    public static string Str(JsonElement m, string name) =>
+        m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
     async void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         using var doc = JsonDocument.Parse(e.WebMessageAsJson);
         var m = doc.RootElement;
-        string Str(string name) => m.TryGetProperty(name, out var v) ? v.GetString() ?? "" : "";
-        switch (Str("type"))
+        var type = Str(m, "type");
+        switch (type)
         {
-            case "load":
-                var id = m.GetProperty("id").GetInt32();
-                try
-                {
-                    var data = await source.GetAsync(DateTime.Parse(Str("start")), DateTime.Parse(Str("end")));
-                    Post(new { type = "data", id, data.Events, data.Categories });
-                }
-                catch (Exception ex)
-                {
-                    Post(new { type = "error", id, message = ex.Message });
-                }
-                break;
-            case "join": Join(Str("url")); break;
-            case "open": OpenUrl(Str("url")); break;
+            case "join": Join(Str(m, "url")); break;
+            case "open": OpenUrl(Str(m, "url")); break;
             case "copy":
-                try { if (Str("text").Length > 0) Clipboard.SetText(Str("text")); }
-                catch (System.Runtime.InteropServices.ExternalException) { } // clipboard held by another app
+                try { if (Str(m, "text").Length > 0) Clipboard.SetText(Str(m, "text")); }
+                catch (ExternalException) { } // clipboard held by another app
                 break;
-            case "mail": OpenUrl("mailto:" + Uri.EscapeDataString(Str("to")) + "?subject=" + Uri.EscapeDataString(Str("subject"))); break;
-            case "newEvent": OpenUrl("https://outlook.office.com/calendar/deeplink/compose"); break;
+            case "mail": OpenUrl("mailto:" + Uri.EscapeDataString(Str(m, "to")) + "?subject=" + Uri.EscapeDataString(Str(m, "subject"))); break;
             case "hide": HidePopup(); break;
+            default:
+                if (AppMessage != null) await AppMessage(type, m.Clone());
+                break;
         }
     }
 
-    static void Join(string url)
+    // Replies to a {type, id} request with {type:"data", id, ...result} or {type:"error", id, message}.
+    public async Task ReplyAsync(JsonElement m, Func<Task<object>> work)
+    {
+        var id = m.TryGetProperty("id", out var v) ? v.GetInt32() : 0;
+        try { Post(new { type = "data", id, data = await work() }); }
+        catch (Exception ex) { Post(new { type = "error", id, message = ex.Message }); }
+    }
+
+    public static void Join(string url)
     {
         // Prefer the Teams desktop client when it's installed; otherwise the browser handles it.
         if (url.StartsWith("https://teams.microsoft.com/", StringComparison.OrdinalIgnoreCase) && Registry.ClassesRoot.OpenSubKey("msteams") != null)
@@ -195,7 +199,7 @@ sealed class PopupForm : Form
         OpenUrl(url);
     }
 
-    static void OpenUrl(string url)
+    public static void OpenUrl(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http" or "mailto" or "msteams")) return;
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }

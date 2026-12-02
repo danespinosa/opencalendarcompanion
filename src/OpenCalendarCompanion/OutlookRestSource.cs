@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Companion;
 
 namespace OpenCalendarCompanion;
 
@@ -16,13 +17,6 @@ public sealed record CalendarData(IReadOnlyList<CalendarEvent> Events, IReadOnly
 public interface ICalendarSource
 {
     Task<CalendarData> GetAsync(DateTime start, DateTime end, CancellationToken ct = default);
-}
-
-interface ITokenProvider
-{
-    string Host { get; }
-    Task<string> GetTokenAsync();
-    void Invalidate();
 }
 
 // Reads the signed-in user's calendar from the Outlook REST API (the same API Outlook on the web uses).

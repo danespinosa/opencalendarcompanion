@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Companion.Core/Companion.Core.csproj" />
     <Project Path="src/OpenCalendarCompanion/OpenCalendarCompanion.csproj" />
   </Folder>
   <Folder Name="/tests/">

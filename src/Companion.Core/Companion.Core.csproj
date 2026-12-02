@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Shared host for the companion apps: sign-in token capture, the taskbar popup, tray, and updates. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>Companion</RootNamespace>
+    <NoWarn>$(NoWarn);MSB3277</NoWarn>
+    <Version>0.1.0</Version>
+    <Authors>Scott Hanselman</Authors>
+    <Copyright>Copyright © 2026 Scott Hanselman</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageReference Include="Updatum" Version="1.4.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenCalendarCompanion.Tests" />
+  </ItemGroup>
+
+</Project>

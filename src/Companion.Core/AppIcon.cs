@@ -1,10 +1,10 @@
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 
-namespace OpenCalendarCompanion;
+namespace Companion;
 
 // Draws a simple calendar glyph so the app ships without any image assets.
-static class AppIcon
+public static class AppIcon
 {
     static Icon? cached;
 

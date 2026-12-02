@@ -1,0 +1,108 @@
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Win32;
+
+namespace Companion;
+
+public static class CompanionApp
+{
+    // configure wires the app's own web messages onto the popup before it loads.
+    public static void Run(AppInfo app, Action<PopupForm, OwaTokenProvider> configure)
+    {
+        // When launched from a pinned taskbar icon the cursor is still on that icon; remember it
+        // so the popup opens there once the app is ready.
+        var launchPoint = Cursor.Position;
+        using var mutex = new Mutex(true, $@"Local\{app.Id}", out var first);
+        using var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{app.Id}.Show");
+        if (!first) { showSignal.Set(); return; }
+        using var exitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ExitSignalName(app.Id));
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        var background = Environment.GetCommandLineArgs().Contains("--background");
+        Application.Run(new TrayContext(app, configure, showSignal, exitSignal, background ? null : launchPoint));
+    }
+
+    // Lets the updater close a sibling app so its exe isn't locked while files are replaced.
+    internal static string ExitSignalName(string id) => $@"Local\{id}.Exit";
+}
+
+sealed class TrayContext : ApplicationContext
+{
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    readonly AppInfo app;
+    readonly Action<PopupForm, OwaTokenProvider> configure;
+    readonly NotifyIcon tray;
+    OwaTokenProvider? tokens;
+    PopupForm? popup;
+
+    public TrayContext(AppInfo app, Action<PopupForm, OwaTokenProvider> configure, EventWaitHandle showSignal, EventWaitHandle exitSignal, Point? showAt)
+    {
+        this.app = app;
+        this.configure = configure;
+        if (IsStartupEnabled()) SetStartup(true); // keep the Run entry pointing at this exe with --background
+        var startup = new ToolStripMenuItem("Start with Windows") { Checked = IsStartupEnabled(), CheckOnClick = true };
+        startup.CheckedChanged += (_, _) => SetStartup(startup.Checked);
+        var menu = new ContextMenuStrip();
+        menu.Items.Add($"{app.OpenLabel}\tCtrl+Alt+{app.Hotkey}", null, (_, _) => popup?.ShowPopup());
+        menu.Items.Add("Refresh", null, (_, _) => popup?.RequestRefresh());
+        menu.Items.Add("Sign in...", null, (_, _) => { tokens?.ShowForSignIn(); popup?.RequestRefresh(); });
+        menu.Items.Add(startup);
+        menu.Items.Add("Switch account...", null, async (_, _) => { if (tokens != null) await tokens.SwitchAccountAsync(); popup?.RequestRefresh(); });
+        menu.Items.Add("Check for updates...", null, async (_, _) => await Updater.CheckAsync(app, interactive: true));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Exit", null, (_, _) => ExitThread());
+
+        tray = new NotifyIcon { Icon = AppIcon.Get(), Text = app.Name, ContextMenuStrip = menu, Visible = true };
+        tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) popup?.Toggle(); };
+        var sync = SynchronizationContext.Current!;
+        ThreadPool.RegisterWaitForSingleObject(showSignal, (_, _) => sync.Post(_ => popup?.ShowPopup(Cursor.Position), null), null, -1, false);
+        ThreadPool.RegisterWaitForSingleObject(exitSignal, (_, _) => sync.Post(_ => ExitThread(), null), null, -1, true);
+        _ = StartAsync(showAt);
+        _ = Updater.CheckAsync(app, interactive: false);
+    }
+
+    async Task StartAsync(Point? showAt)
+    {
+        try
+        {
+            var env = await CoreWebView2Environment.CreateAsync(null, app.DataFolder,
+                new CoreWebView2EnvironmentOptions { AllowSingleSignOnUsingOSPrimaryAccount = true });
+            tokens = new OwaTokenProvider(env, app);
+            await tokens.InitAsync();
+            popup = new PopupForm(app);
+            configure(popup, tokens);
+            popup.FormClosed += (_, _) => ExitThread(); // "Close window" from the taskbar quits the app
+            await popup.InitAsync(env);
+            if (showAt != null) popup.ShowPopup(showAt);
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            MessageBox.Show($"{app.Name} needs the Microsoft Edge WebView2 Runtime.\n\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703", app.Name);
+            ExitThread();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"{app.Name} couldn't start.\n\n" + ex.Message, app.Name);
+            ExitThread();
+        }
+    }
+
+    bool IsStartupEnabled() => Registry.CurrentUser.OpenSubKey(RunKey)?.GetValue(app.Id) != null;
+
+    void SetStartup(bool on)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+        if (on) key.SetValue(app.Id, $"\"{Environment.ProcessPath}\" --background");
+        else key.DeleteValue(app.Id, false);
+    }
+
+    protected override void ExitThreadCore()
+    {
+        tray.Visible = false;
+        tray.Dispose();
+        popup?.Dispose();
+        tokens?.Dispose();
+        base.ExitThreadCore();
+    }
+}
