@@ -11,7 +11,8 @@ static class Updater
 
     public static async Task CheckAsync(AppInfo app, bool interactive)
     {
-        if (busy) return;
+        // OCC_PIN marks a local debug session; don't nag it with release updates.
+        if (busy || (!interactive && Environment.GetEnvironmentVariable("OCC_PIN") == "1")) return;
         busy = true;
         try
         {

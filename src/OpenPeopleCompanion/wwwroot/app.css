@@ -1,0 +1,115 @@
+:root {
+  --bg: #292929;
+  --grid-bg: #262626;
+  --surface: #333333;
+  --surface-hover: #3d3d3d;
+  --border: #3f3f3f;
+  --line: #3a3a3a;
+  --text: #ffffff;
+  --text-2: #d6d6d6;
+  --text-3: #adadad;
+  --brand: #479ef5;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f5f5f5; --grid-bg: #ffffff; --surface: #ffffff; --surface-hover: #f0f0f0;
+    --border: #d1d1d1; --line: #e6e6e6; --text: #242424; --text-2: #424242; --text-3: #616161;
+    --brand: #0f6cbd; color-scheme: light;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--bg); color: var(--text);
+  font: 14px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  user-select: none; -webkit-user-select: none;
+}
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+svg { fill: currentColor; }
+.selectable { user-select: text; -webkit-user-select: text; }
+
+.top { display: flex; align-items: center; padding: 14px 12px 6px 20px; }
+.title { display: flex; align-items: center; gap: 10px; flex: 1; font-size: 15px; }
+.logo { width: 22px; height: 22px; }
+.icon-btn { width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; }
+.icon-btn:hover { background: var(--surface-hover); }
+.icon-btn svg { width: 20px; height: 20px; }
+
+.search { position: relative; margin: 6px 16px 8px; }
+.search svg { position: absolute; left: 14px; top: 9px; width: 18px; height: 18px; color: var(--text-2); }
+.search input {
+  width: 100%; height: 36px; padding: 0 14px 0 42px; border-radius: 18px;
+  border: 1px solid var(--border); background: var(--grid-bg); color: var(--text); font: inherit;
+}
+.search input::placeholder { color: var(--text-3); }
+.search input:focus { outline: none; border-color: var(--brand); }
+
+.tabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.tabs button { position: relative; padding: 8px 10px 10px; color: var(--text-2); font-weight: 600; }
+.tabs button:hover { color: var(--text); }
+.tabs button[aria-selected="true"] { color: var(--text); }
+.tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 3px; border-radius: 2px; background: var(--brand); }
+
+main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--grid-bg); }
+.scroller { flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: transparent transparent; padding-bottom: 24px; }
+.scroller:hover { scrollbar-color: #555 transparent; }
+
+.section { padding: 12px 16px 4px; color: var(--text-2); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.person { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 16px; text-align: left; }
+.person:hover { background: var(--surface-hover); }
+.person .info { flex: 1; min-width: 0; }
+.person .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.person .sub { color: var(--text-2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.person.current { background: var(--surface); box-shadow: inset 3px 0 0 var(--brand); }
+
+.avatar {
+  flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 13px; background: var(--c, #5d5a58);
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar.big { width: 72px; height: 72px; font-size: 26px; }
+.avatar.small { width: 28px; height: 28px; font-size: 11px; }
+
+.back { display: flex; align-items: center; gap: 6px; margin: 8px 8px 0; padding: 6px 10px; border-radius: 6px; color: var(--text-2); }
+.back:hover { background: var(--surface-hover); color: var(--text); }
+.back svg { width: 16px; height: 16px; }
+
+.card { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 16px 4px; gap: 4px; }
+.card .name { font-size: 20px; font-weight: 600; margin-top: 6px; }
+.card .sub { color: var(--text-2); }
+.actions { display: flex; justify-content: center; gap: 6px; padding: 12px 16px 8px; flex-wrap: wrap; }
+.action { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; padding: 8px 0; border-radius: 8px; font-size: 12px; color: var(--text-2); }
+.action:hover { background: var(--surface-hover); color: var(--text); }
+.action svg { width: 22px; height: 22px; color: var(--brand); }
+.action.on svg { color: #eaa300; }
+
+.facts { margin: 4px 16px; padding: 4px 0; border-radius: 8px; background: var(--surface); }
+.fact { display: flex; gap: 12px; padding: 6px 12px; align-items: baseline; }
+.fact .k { width: 72px; flex: none; color: var(--text-3); font-size: 12px; }
+.fact .v { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fact a { color: var(--brand); cursor: pointer; text-decoration: none; }
+.fact a:hover { text-decoration: underline; }
+
+.chain { position: relative; }
+.chain .person { padding-left: calc(16px + var(--depth, 0) * 10px); }
+.more-btn { display: block; margin: 2px 16px; padding: 6px 0; color: var(--brand); font-weight: 600; }
+.empty { padding: 48px 24px; text-align: center; color: var(--text-2); }
+
+.status { position: absolute; inset: 40% 24px auto; text-align: center; color: var(--text-2); z-index: 8; }
+.status a { color: var(--brand); cursor: pointer; }
+.toast {
+  position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 30;
+  padding: 8px 14px; border-radius: 6px; background: #f0f0f0; color: #242424; box-shadow: 0 4px 16px rgba(0,0,0,.4);
+}
+.menu {
+  position: fixed; z-index: 40; min-width: 200px; padding: 4px; border-radius: 8px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0,0,0,.45);
+}
+.menu button { display: block; width: 100%; text-align: left; padding: 7px 12px; border-radius: 4px; }
+.menu button:hover, .menu button:focus { background: var(--surface-hover); outline: none; }
+.menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }

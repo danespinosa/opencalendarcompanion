@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <AssemblyName>OpenPeopleCompanion</AssemblyName>
+    <RootNamespace>OpenPeopleCompanion</RootNamespace>
+    <NoWarn>$(NoWarn);MSB3277</NoWarn>
+
+    <!-- Local builds are 0.1.0; release builds get their version from the git tag (GitVersion). -->
+    <Version>0.1.0</Version>
+    <Authors>Scott Hanselman</Authors>
+    <Company>Scott Hanselman</Company>
+    <Product>Open People Companion</Product>
+    <Description>A tiny read-only Microsoft 365 people and org chart viewer for the Windows taskbar</Description>
+    <Copyright>Copyright © 2026 Scott Hanselman</Copyright>
+
+    <!-- Publish as one portable, self-contained exe. -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Companion.Core\Companion.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenCalendarCompanion.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The UI is embedded so the exe has no loose files; see PopupForm.ServeEmbedded. -->
+    <EmbeddedResource Include="wwwroot\**\*" LogicalName="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
+
