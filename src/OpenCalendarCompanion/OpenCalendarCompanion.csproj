@@ -12,8 +12,8 @@
     <RootNamespace>OpenCalendarCompanion</RootNamespace>
     <NoWarn>$(NoWarn);MSB3277</NoWarn>
 
-    <!-- Local builds are 0.1.0; release builds get their version from the git tag (GitVersion). -->
-    <Version>0.1.0</Version>
+    <!-- Release builds override this with the git tag (GitVersion). -->
+    <Version>0.2.0</Version>
     <Authors>Scott Hanselman</Authors>
     <Company>Scott Hanselman</Company>
     <Product>Open Calendar Companion</Product>

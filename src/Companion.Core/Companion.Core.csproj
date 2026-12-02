@@ -8,7 +8,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>Companion</RootNamespace>
     <NoWarn>$(NoWarn);MSB3277</NoWarn>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>Scott Hanselman</Authors>
     <Copyright>Copyright © 2026 Scott Hanselman</Copyright>
   </PropertyGroup>

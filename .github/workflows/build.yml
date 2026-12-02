@@ -119,13 +119,19 @@ jobs:
         foreach ($rid in 'win-x64', 'win-arm64') {
           # Keep the executables, README, and license together in the portable archive.
           $files = @($env:APPS -split ' ' | ForEach-Object { "stage/$rid/$_.exe" }) + 'README.md', 'LICENSE'
-          Compress-Archive -Path $files -DestinationPath "artifacts/OpenCompanions-v$env:VERSION-$rid.zip"
+          Compress-Archive -Path $files -DestinationPath "artifacts/OpenCompanion-v$env:VERSION-$rid.zip"
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path "artifacts/OpenCompanion-v$env:VERSION-$rid.zip"))
+          try {
+            foreach ($app in $env:APPS -split ' ') {
+              if (!$archive.GetEntry("$app.exe")) { throw "Missing $app.exe in $rid archive" }
+            }
+          } finally { $archive.Dispose() }
         }
 
     - name: Upload artifacts
       uses: actions/upload-artifact@v7
       with:
-        name: OpenCompanions-Release
+        name: OpenCompanion-Release
         path: artifacts/*.zip
 
     - name: Create Release
@@ -141,8 +147,8 @@ jobs:
 
           | File | Platform |
           |------|----------|
-          | `OpenCompanions-${{ github.ref_name }}-win-x64.zip` | Intel/AMD 64-bit Windows |
-          | `OpenCompanions-${{ github.ref_name }}-win-arm64.zip` | ARM64 Windows (Surface, Snapdragon) |
+          | `OpenCompanion-${{ github.ref_name }}-win-x64.zip` | Intel/AMD 64-bit Windows |
+          | `OpenCompanion-${{ github.ref_name }}-win-arm64.zip` | ARM64 Windows (Surface, Snapdragon) |
 
           **Portable and self-contained**: unzip, run `OpenCalendarCompanion.exe` or `OpenPeopleCompanion.exe`, and pin them to your taskbar. No install, no .NET needed. It checks for updates on start.
 

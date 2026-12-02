@@ -41,8 +41,32 @@ sealed class PeopleSource(ITokenProvider tokens, HttpClient? client = null)
                 ["Query"] = new JsonObject { ["QueryString"] = query },
                 ["Size"] = size,
                 ["Provenances"] = new JsonArray("Mailbox", "Directory"),
+                ["Fields"] = new JsonArray(
+                    "Id", "DisplayName", "EmailAddresses", "PeopleType", "PeopleSubtype", "PersonaId",
+                    "PDLItemId", "ADObjectId", "CompanyName", "Department", "OfficeLocation", "JobTitle",
+                    "ImAddress", "FeatureData", "GivenName", "Surname", "AdditionalNames", "Alias", "Phones",
+                    "PersonId", "MRI", "ExternalDirectoryObjectId", "UserPrincipalName"),
+                ["Filter"] = new JsonObject
+                {
+                    ["And"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["Or"] = new JsonArray(
+                                new JsonObject { ["Term"] = new JsonObject { ["PeopleType"] = "Person" } },
+                                new JsonObject { ["Term"] = new JsonObject { ["PeopleType"] = "Group" } }),
+                        },
+                        new JsonObject
+                        {
+                            ["Or"] = new JsonArray(
+                                new JsonObject { ["Term"] = new JsonObject { ["PeopleSubtype"] = "OrganizationUser" } },
+                                new JsonObject { ["Term"] = new JsonObject { ["PeopleSubtype"] = "OrganizationContact" } },
+                                new JsonObject { ["Term"] = new JsonObject { ["PeopleSubtype"] = "PersonalContact" } },
+                                new JsonObject { ["Term"] = new JsonObject { ["PeopleSubtype"] = "PersonalDistributionList" } }),
+                        }),
+                },
             }),
             ["Scenario"] = new JsonObject { ["Name"] = "owa.react.people" },
+            ["TextDecorations"] = "1",
             ["TimeZone"] = "UTC",
             ["LogicalId"] = Guid.NewGuid().ToString(),
         };
@@ -167,7 +191,8 @@ sealed class PeopleSource(ITokenProvider tokens, HttpClient? client = null)
         await photoGate.WaitAsync();
         try
         {
-            var url = $"{tokens.Host}/PeopleGraphVx/v1.0/people/SMTP:{Uri.EscapeDataString(email)}/fetchResizedPhoto(height=96,width=96,allowResizeUp=true)/$value";
+            var escapedEmail = Uri.EscapeDataString(email).Replace("%40", "@", StringComparison.OrdinalIgnoreCase);
+            var url = $"{tokens.Host}/PeopleGraphVx/v1.0/people/SMTP:{escapedEmail}/fetchResizedPhoto(height=96,width=96,allowResizeUp=true)/$value";
             using var res = await SendAsync(TokenResource.Outlook, HttpMethod.Get, url, null, default);
             var type = res.Content.Headers.ContentType?.MediaType ?? "";
             if (!res.IsSuccessStatusCode || !type.StartsWith("image/")) return null;
@@ -202,5 +227,11 @@ sealed class PeopleSource(ITokenProvider tokens, HttpClient? client = null)
     // Response shapes vary by tenant and endpoint version, so never assume a node's type.
     static JsonNode? Get(JsonNode? n, string name) => n is JsonObject o ? o[name] : null;
     static JsonArray Arr(JsonNode? n) => n as JsonArray ?? [];
-    static string? Str(JsonNode? n) => n is JsonValue && n?.GetValueKind() == JsonValueKind.String && ((string?)n)?.Length > 0 ? (string?)n : null;
+    static string? Str(JsonNode? n)
+    {
+        if (n is not JsonValue || n.GetValueKind() != JsonValueKind.String) return null;
+        // Outlook wraps matching search text in private-use highlight delimiters.
+        var value = ((string?)n)?.Replace("\uE000", "").Replace("\uE001", "");
+        return string.IsNullOrEmpty(value) ? null : value;
+    }
 }

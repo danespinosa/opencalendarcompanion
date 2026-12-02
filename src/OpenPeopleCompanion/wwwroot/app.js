@@ -169,7 +169,7 @@ function collapsible(title, people, limit) {
   const box = h("div");
   const draw = (all) => box.replaceChildren(h("div", { class: "section" }, `${title} (${people.length})`),
     ...(all ? people : people.slice(0, limit)).map((p) => personRow(p)),
-    !all && people.length > limit && h("button", { class: "more-btn", onclick: () => draw(true) }, "Show all"));
+    ...(!all && people.length > limit ? [h("button", { class: "more-btn", onclick: () => draw(true) }, "Show all")] : []));
   draw(people.length <= limit + 2);
   return box;
 }

@@ -1,4 +1,4 @@
-# Open Calendar Companion (and Open People Companion)
+# Open Calendar Companion and Open People Companion
 
 Tiny Windows apps that you pin to your taskbar. Click **Open Calendar Companion** to see your Microsoft 365 calendar and join meetings with one click, without opening Outlook. Click **Open People Companion** to find people, see their contact details, and explore your org chart.
 
@@ -6,7 +6,11 @@ They are unofficial, open-source, read-only stand-ins for the Microsoft 365 "Cal
 
 **This is an independent project. It is not a Microsoft product and is not affiliated with, endorsed by, or supported by Microsoft.**
 
-![Open Calendar Companion showing a day of demo meetings](docs/screenshot.png)
+## Screenshots
+
+Calendar, the People org chart, and a person's contact card. All screenshots use fictional demo data.
+
+<img src="docs/screenshot.png" alt="Open Calendar Companion showing a day of demo meetings" width="300"> <img src="docs/people-org.png" alt="Open People Companion showing a navigable org chart" width="300"> <img src="docs/people-profile.png" alt="Open People Companion showing a contact card with Teams, email, and meeting actions" width="300">
 
 ## Why this exists
 
@@ -16,11 +20,11 @@ This project is an homage to that fantastic app: a small, faithful, open-source 
 
 ## Install
 
-1. Download the latest `OpenCompanions-vX.Y.Z-win-x64.zip` (or `win-arm64`) from [Releases](https://github.com/shanselman/opencalendarcompanion/releases).
-2. Unzip it anywhere you like, for example `%LOCALAPPDATA%\Programs\OpenCalendarCompanion`, and run `OpenCalendarCompanion.exe` and/or `OpenPeopleCompanion.exe`. Each is one portable, self-contained file: no installer, no admin rights, no .NET install.
+1. Download `OpenCompanion-v0.2.0-win-x64.zip` (or `win-arm64`) from [Releases](https://github.com/shanselman/opencalendarcompanion/releases/latest).
+2. Unzip it to a permanent, writable folder, for example `%LOCALAPPDATA%\Programs\OpenCompanion`, and run `OpenCalendarCompanion.exe` and/or `OpenPeopleCompanion.exe`. Each is one portable, self-contained file: no installer, no admin rights, no .NET install. Keep both executables together in the same folder.
 3. While each is running, right-click its taskbar button and choose **Pin to taskbar**.
 
-Each app checks GitHub for a new version a few seconds after it starts, and asks before updating. Both exes ship in the same zip, so updating from either app updates both. You can also choose **Check for updates...** from the tray menu.
+Each app checks GitHub for a new version a few seconds after it starts, and asks before updating. Both exes ship in the same zip, so updating from either app updates both files in that folder; running companion apps close for the update, then the app that started it reopens. You can also choose **Check for updates...** from the tray menu. When upgrading manually from Calendar v0.1.x, exit the running apps and extract the new ZIP over your existing Calendar folder to keep its pinned shortcut working.
 
 ## Features
 
@@ -46,7 +50,7 @@ Read-only by design. Creating or editing events opens Outlook on the web.
 - **Chat**, **Call**, **Email**, and **Meet** buttons open Teams, your mail app, or Outlook on the web. There's no built-in chat; these are deep links.
 - **Right-click a person** for the same actions, plus Copy email and Add to favorites. **Ctrl+Alt+P** opens it from anywhere.
 
-The org chart comes from Microsoft Graph using the token Outlook on the web already has, so it needs no admin consent either.
+The org chart comes from Microsoft Graph using an access token obtained through Outlook on the web. There is no separate app registration or consent prompt, but access still depends on your organization's policies and the permissions available in that session.
 
 ## How it works
 
@@ -62,7 +66,8 @@ The WebView2 profile (cookies, sign-in state) is stored in `%LOCALAPPDATA%\OpenC
 
 - **Unofficial.** It depends on how Outlook on the web behaves today. If Microsoft changes that, the app may stop working until it's updated.
 - Your organization's policies still apply. If you can't use Outlook on the web in Edge, this won't work either.
-- Some sign-in or Conditional Access scenarios may not complete promptly. This release has no sign-in timeout; if sign-in gets stuck, cancel it or exit and restart the app.
+- Some sign-in or Conditional Access scenarios may not complete promptly. The app shows sign-in when silent sign-in stalls, and reports when a requested service's token cannot be obtained.
+- People photos load asynchronously; some people may have no photo. Recent people can take longer to load than Top or Search.
 
 ## Requirements
 

@@ -175,7 +175,7 @@ public sealed class PopupForm : Form
                 try { if (Str(m, "text").Length > 0) Clipboard.SetText(Str(m, "text")); }
                 catch (ExternalException) { } // clipboard held by another app
                 break;
-            case "mail": OpenUrl("mailto:" + Uri.EscapeDataString(Str(m, "to")) + "?subject=" + Uri.EscapeDataString(Str(m, "subject"))); break;
+            case "mail": OpenUrl(MailtoUrl(Str(m, "to"), Str(m, "subject"))); break;
             case "hide": HidePopup(); break;
             default:
                 if (AppMessage != null) await AppMessage(type, m.Clone());
@@ -198,6 +198,10 @@ public sealed class PopupForm : Form
             url = "msteams:" + url["https:".Length..];
         OpenUrl(url);
     }
+
+    internal static string MailtoUrl(string to, string subject) =>
+        "mailto:" + Uri.EscapeDataString(to).Replace("%40", "@", StringComparison.OrdinalIgnoreCase) +
+        "?subject=" + Uri.EscapeDataString(subject);
 
     public static void OpenUrl(string url)
     {
