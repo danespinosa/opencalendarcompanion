@@ -123,33 +123,114 @@ function parseEvent(e) {
   return { ...e, s: new Date(e.start), e: new Date(e.end) };
 }
 
-async function ensure(force = false) {
-  const need = { start: weekStart(state.selected), end: addDays(weekStart(state.selected), 15) };
-  const r = state.range;
-  const covered = r && need.start >= r.start && need.end <= r.end;
-  if (!force && covered) return;
-  const range = { start: addDays(need.start, -7), end: addDays(need.start, 35) };
-  const req = load(range.start, range.end);
-  state.loading = req;
-  const slow = setTimeout(() => { if (state.loading === req && !state.events.length) showStatus("Signing in to Microsoft 365…"); }, 1500);
-  try {
-    const data = await req;
-    if (state.loading !== req) return;
-    state.range = range;
-    state.events = data.events.map(parseEvent);
-    state.categories = data.categories || {};
-    state.loadedAt = Date.now();
-    state.error = null;
+let loadGeneration = 0;
+let loadingContext = null;
+let foregroundRequest = null;
+let backgroundRequest = null;
+
+function rangeKey(range) {
+  return `${range.start.getTime()}-${range.end.getTime()}`;
+}
+
+function covers(range, need) {
+  return range && need.start >= range.start && need.end <= range.end;
+}
+
+function visibleRange() {
+  const start = startOfDay(state.selected);
+  return { start, end: addDays(start, state.view === "agenda" ? 14 : 1) };
+}
+
+function fullRange() {
+  const start = weekStart(state.selected);
+  return { start: addDays(start, -7), end: addDays(start, 35) };
+}
+
+function useData(data, range) {
+  state.range = range;
+  state.events = data.events.map(parseEvent);
+  state.categories = data.categories || {};
+  state.loadedAt = Date.now();
+  state.error = null;
+}
+
+function prefetch(range) {
+  const key = rangeKey(range);
+  if (covers(state.range, range)) return;
+  if (backgroundRequest && backgroundRequest.key === key) return backgroundRequest.promise;
+
+  const task = { key, range, promise: null, generation: loadGeneration };
+  task.promise = load(range.start, range.end).then((data) => {
+    if (backgroundRequest !== task || loadGeneration !== task.generation || !covers(range, visibleRange())) return;
+    useData(data, range);
     showStatus(null);
-  } catch (err) {
-    if (state.loading !== req) return;
+    render(false);
+  }).catch((err) => {
+    if (backgroundRequest !== task || loadGeneration !== task.generation || !covers(range, visibleRange())) return;
+    state.error = err.message;
+    showStatus("Couldn't load all calendar dates.", true);
+  }).finally(() => {
+    if (backgroundRequest === task) backgroundRequest = null;
+  });
+  backgroundRequest = task;
+  return task.promise;
+}
+
+async function ensure(force = false) {
+  const need = visibleRange();
+  const range = fullRange();
+  const key = rangeKey(need);
+  const covered = covers(state.range, need);
+
+  if (loadingContext !== key) {
+    loadingContext = key;
+    loadGeneration++;
+  }
+  if (foregroundRequest && foregroundRequest.key === key) {
+    foregroundRequest.generation = loadGeneration;
+    return foregroundRequest.promise;
+  }
+  if (force) {
+    loadingContext = key;
+    loadGeneration++;
+    foregroundRequest = null;
+    backgroundRequest = null;
+  }
+  const generation = loadGeneration;
+
+  if (!force && backgroundRequest && covers(backgroundRequest.range, need)) {
+    backgroundRequest.generation = generation;
+    showStatus(state.view === "agenda" ? "Loading all agenda dates…" : "Loading selected day…");
+    return backgroundRequest.promise;
+  }
+  if (!force && covered) {
+    prefetch(range);
+    return;
+  }
+
+  const req = load(need.start, need.end);
+  state.loading = req;
+  const task = { key, promise: null, generation };
+  const slow = setTimeout(() => {
+    if (foregroundRequest === task && task.generation === loadGeneration && !state.events.length) showStatus("Loading your calendar…");
+  }, 1500);
+  task.promise = req.then((data) => {
+    if (foregroundRequest !== task || task.generation !== loadGeneration) return;
+    useData(data, need);
+    showStatus(null);
+    render(!covered);
+    prefetch(range);
+  }).catch((err) => {
+    if (foregroundRequest !== task || task.generation !== loadGeneration) return;
     state.error = err.message;
     showStatus("Couldn't load your calendar.", true);
-  } finally {
+  }).finally(() => {
     clearTimeout(slow);
     if (state.loading === req) state.loading = null;
-  }
-  render(!covered); // first data for this range: scroll to the right place now that events exist
+    if (foregroundRequest === task) foregroundRequest = null;
+  });
+  foregroundRequest = task;
+  return task.promise;
 }
 
 function refresh(force) {
@@ -160,7 +241,8 @@ function refresh(force) {
 function onShown() {
   if (Date.now() - state.lastShown > 10 * 60000) select(startOfDay(new Date()), false);
   state.lastShown = Date.now();
-  if (Date.now() - state.loadedAt > 60000) ensure(true);
+  if (state.loadedAt && Date.now() - state.loadedAt > 60000) ensure(true);
+  else ensure();
   render(true);
 }
 
@@ -375,7 +457,8 @@ function renderAgenda(scroll) {
     groups.push([d, eventsOn(d).sort((a, b) => b.isAllDay - a.isAllDay || a.s - b.s)]);
   }
   const scroller = $("scroller"), prev = scroller.scrollTop;
-  scroller.replaceChildren(agendaList(groups, "Nothing scheduled yet"));
+  const emptyText = covers(state.range, visibleRange()) ? "Nothing scheduled yet" : "Loading calendar…";
+  scroller.replaceChildren(agendaList(groups, emptyText));
   scroller.scrollTop = scroll ? 0 : prev;
 }
 
@@ -498,7 +581,7 @@ $("dateHeading").onclick = () => {
 };
 $("viewBtn").onclick = (e) => {
   const r = e.currentTarget.getBoundingClientRect();
-  const setView = (v) => { state.view = v; localStorage.setItem("view", v); render(true); };
+  const setView = (v) => { state.view = v; localStorage.setItem("view", v); render(true); ensure(); };
   showMenu(r.left, r.bottom + 4, [["Day", () => setView("day")], ["Agenda", () => setView("agenda")]]);
 };
 $("more").onclick = (e) => {
