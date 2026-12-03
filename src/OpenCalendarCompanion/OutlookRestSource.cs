@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -30,7 +31,9 @@ sealed partial class OutlookRestSource(ITokenProvider tokens, HttpClient? client
     {
         var categories = await GetCategoriesAsync(ct);
         var events = new List<CalendarEvent>();
-        string? url = $"{tokens.Host}/api/v2.0/me/calendarview?startDateTime={start:yyyy-MM-ddTHH:mm:ss}&endDateTime={end:yyyy-MM-ddTHH:mm:ss}&$top=250&$orderby=Start/DateTime&$select={Select}";
+        var startValue = Uri.EscapeDataString(FormatCalendarDateTime(start));
+        var endValue = Uri.EscapeDataString(FormatCalendarDateTime(end));
+        string? url = $"{tokens.Host}/api/v2.0/me/calendarview?startDateTime={startValue}&endDateTime={endValue}&$top=250&$orderby=Start/DateTime&$select={Select}";
         while (url != null)
         {
             var json = await GetJsonAsync(url, ct);
@@ -100,6 +103,14 @@ sealed partial class OutlookRestSource(ITokenProvider tokens, HttpClient? client
 
     // "2026-05-04T09:00:00.0000000" -> "2026-05-04T09:00:00" (local time, which JavaScript parses as local).
     static string Trim(string? dt) => dt is { Length: >= 19 } ? dt[..19] : dt ?? "";
+
+    internal static string FormatCalendarDateTime(DateTime value, TimeZoneInfo? zone = null)
+    {
+        var boundaryZone = zone ?? TimeZoneInfo.Local;
+        var offset = value.Kind == DateTimeKind.Utc ? TimeSpan.Zero : boundaryZone.GetUtcOffset(value);
+        return new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Unspecified), offset)
+            .ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
+    }
 
     internal static string? FindJoinUrl(string? text)
     {
